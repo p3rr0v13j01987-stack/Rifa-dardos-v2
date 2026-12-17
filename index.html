@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎯 Rifa Dardos WhatsApp</title>
+<style>
+  body{background:#008080;font-family:Arial;text-align:center;padding:10px;margin:0}
+  .ventana{background:#c0c0c0;border:3px solid #fff;border-right-color:#808080;border-bottom-color:#808080;max-width:640px;margin:auto;padding:12px}
+  .titulo{background:#000080;color:#fff;padding:8px;font-weight:bold;text-align:left}
+  input,textarea{width:92%;padding:11px;margin:5px 0;border:2px inset #fff;font-size:15px;font-family:Arial}
+  button{background:#c0c0c0;border:3px outset #fff;padding:12px 20px;font-weight:bold;font-size:16px;cursor:pointer;width:94%}
+  button:active{border-style:inset}
+  button.verde{background:#25D366;color:#fff}
+  button.was{background:#25D366;color:#fff;font-size:18px}
+  .codigo{background:yellow;padding:10px;border:2px dashed #000;font-weight:bold;margin:10px 0;word-break:break-all}
+  .hidden{display:none}
+  .diana{width:310px;height:310px;border-radius:50%;background:radial-gradient(circle,#ff0000 0 18%,#000 18% 32%,#ffeb3b 32% 48%,#000 48% 62%,#fff 62% 78%,#000 78% 100%);margin:15px auto;position:relative;border:4px solid #000}
+  .num{position:absolute;width:42px;height:42px;border-radius:50%;background:#fff;border:2px solid #000;display:flex;align-items:center;justify-content:center;font-weight:bold;cursor:pointer;font-size:15px}
+  .num.sel{background:yellow;border:3px solid red;transform:scale(1.15)}
+  .dardos{font-size:20px;font-weight:bold}
+  .intento{background:#fff;padding:8px;margin:4px 0;border:2px inset #fff}
+</style>
+</head>
+<body>
+
+<div class="ventana" id="pOperador">
+  <div class="titulo">🎯 Dardos - Operador</div>
+  <h1>🎯 CREAR PARTIDA DARDOS</h1>
+  <input id="wasOp" placeholder="Tu WhatsApp Ej: 34645343344">
+  <input id="ganadores" placeholder="3 numeros ganadores Ej: 7,14,20">
+  <input id="premio" placeholder="Premio Ej: 100">
+  <input id="precio" placeholder="Precio Ej: 10">
+  <input id="bizum" placeholder="Tu Bizum Ej: 645343344">
+  <br><br>
+  <button onclick="crear()">▶️ GENERAR ENLACE PARA JUGADOR</button>
+  <p id="aviso" style="color:red"></p>
+  <div id="zonaEnlace" class="hidden">
+    <p><b>✅ ENLACE GENERADO:</b></p>
+    <textarea id="linkJugador" rows="4" readonly onclick="this.select()"></textarea>
+    <br>
+    <button class="verde" onclick="copiar()">📋 COPIAR ENLACE</button>
+    <p id="copiado" style="color:green;font-weight:bold"></p>
+    <button class="was" onclick="mandarWhatsEnlace()">💬 COMPARTIR POR WHATSAPP</button>
+    <div class="codigo" id="codigoHonradoOp"></div>
+    <p style="font-size:13px">Ganadores: <span id="verGanadores"></span></p>
+  </div>
+  <p style="font-size:12px">Solo WhatsApp + Bizum. 3 dardos, 3 numeros ganadores. Felices Fiestas ❤️</p>
+</div>
+
+<div class="ventana hidden" id="pJugador">
+  <div class="titulo">🎯 Dardos - Jugador</div>
+  <h1 id="tJugador">🎯 TIRA 3 DARDOS</h1>
+  <p id="infoJugador"></p>
+  <p class="dardos">🎯 Dardos restantes: <span id="restantes">3</span></p>
+  <div class="diana" id="diana"></div>
+  <div id="listaTiros"></div>
+  <br>
+  <input id="nombreJugador" placeholder="Tu nombre">
+  <button class="was" onclick="enviarCodigoWas()">💬 ENVIAR MI CODIGO POR WHATSAPP</button>
+  <p id="res"></p>
+  <div id="zonaCodigo" class="hidden">
+    <div class="codigo" id="codigoJugador"></div>
+    <button onclick="comprobarCodigo()">🔍 COMPROBAR MI CODIGO</button>
+    <p id="resFinal" style="font-weight:bold"></p>
+  </div>
+</div>
+
+<script>
+var config = null;
+var tiros = [];
+var miCodigo = "";
+var linkFinal = "";
+
+function codificar(o){ return btoa(unescape(encodeURIComponent(JSON.stringify(o)))); }
+function decodificar(s){ return JSON.parse(decodeURIComponent(escape(atob(s)))); }
+
+window.onload = function(){
+  if(location.hash && location.hash.length > 5){
+    try{ config = decodificar(location.hash.substring(1)); mostrarJugador(); }catch(e){ alert("Enlace no valido"); }
+  }
+};
+
+function crear(){
+  var wasOp = document.getElementById('wasOp').value.trim().replace(/[^0-9]/g,'');
+  var ganadoresTxt = document.getElementById('ganadores').value.trim();
+  var premio = document.getElementById('premio').value.trim().replace(/[^0-9]/g,'');
+  var precio = document.getElementById('precio').value.trim().replace(/[^0-9]/g,'');
+  var bizum = document.getElementById('bizum').value.trim().replace(/[^0-9]/g,'');
+  var ganadores = ganadoresTxt.split(',').map(function(x){ return parseInt(x.trim()); }).filter(function(n){ return !isNaN(n) && n>=1 && n<=20; });
+  if(!wasOp || ganadores.length !== 3 || !premio || !precio){
+    document.getElementById('aviso').innerText = "Pon WhatsApp, 3 numeros ganadores del 1 al 20 separados por coma, premio y precio";
+    return;
+  }
+  document.getElementById('aviso').innerText = "";
+  ganadores.sort(function(a,b){ return a-b; });
+  var suma = ganadores[0]*137 + ganadores[1]*71 + ganadores[2]*43 + 9871;
+  var codigoHonrado = "HONRADO-" + suma + "-DARDOS";
+  config = { wasOp: wasOp, ganadores: ganadores, premio: premio, precio: precio, bizum: bizum, codigoHonrado: codigoHonrado, suma: suma };
+  var base = location.href.split('#')[0];
+  linkFinal = base + "#" + codificar(config);
+  document.getElementById('zonaEnlace').classList.remove('hidden');
+  document.getElementById('linkJugador').value = linkFinal;
+  document.getElementById('codigoHonradoOp').innerText = "🔒 CODIGO HONRADO: " + codigoHonrado;
+  document.getElementById('verGanadores').innerText = ganadores.join(" - ");
+  setTimeout(function(){ document.getElementById('linkJugador').select(); }, 100);
+}
+
+function copiar(){
+  var t = document.getElementById('linkJugador'); t.select(); t.setSelectionRange(0,99999);
+  try{ document.execCommand('copy'); document.getElementById('copiado').innerText = "✅ COPIADO."; }catch(e){}
+  if(navigator.clipboard){ navigator.clipboard.writeText(linkFinal).then(function(){ document.getElementById('copiado').innerText = "✅ COPIADO."; }); }
+}
+
+function mandarWhatsEnlace(){
+  var texto = "🎯 ¡Unete a mi Rifa Dardos! Tienes 3 dardos, 3 numeros ganadores. Elige aqui: " + linkFinal + " | Codigo honrado: " + config.codigoHonrado;
+  window.open("https://wa.me/?text=" + encodeURIComponent(texto), "_blank");
+}
+
+function mostrarJugador(){
+  document.getElementById('pOperador').classList.add('hidden');
+  document.getElementById('pJugador').classList.remove('hidden');
+  document.getElementById('tJugador').innerText = "🎯 RIFA DARDOS: " + config.premio + "€ - Tira 3 dardos";
+  document.getElementById('infoJugador').innerText = "Precio: " + config.precio + "€ por Bizum a " + config.bizum + " | Acierta los 3 numeros ganadores";
+  var diana = document.getElementById('diana');
+  diana.innerHTML = "";
+  for(var i=1;i<=20;i++){
+    (function(n){
+      var ang = (n-1) * 18 - 90;
+      var rad = ang * Math.PI/180;
+      var x = 155 + Math.cos(rad)*118 - 21;
+      var y = 155 + Math.sin(rad)*118 - 21;
+      var d = document.createElement('div');
+      d.className = 'num'; d.innerText = n;
+      d.style.left = x + "px"; d.style.top = y + "px";
+      d.onclick = function(){ tirar(n, d); };
+      diana.appendChild(d);
+    })(i);
+  }
+  actualizarTiros();
+}
+
+function tirar(n, el){
+  if(tiros.length >= 3){ alert("Ya tiraste tus 3 dardos"); return; }
+  if(tiros.includes(n)){ alert("Ya elegiste ese numero"); return; }
+  tiros.push(n);
+  el.classList.add('sel');
+  actualizarTiros();
+}
+
+function actualizarTiros(){
+  document.getElementById('restantes').innerText = (3 - tiros.length);
+  var html = "";
+  for(var i=0;i<3;i++){
+    html += '<div class="intento">🎯 Dardo ' + (i+1) + ': ' + (tiros[i] ? tiros[i] : '-') + '</div>';
+  }
+  document.getElementById('listaTiros').innerHTML = html;
+}
+
+function enviarCodigoWas(){
+  var nombre = document.getElementById('nombreJugador').value.trim() || "Jugador";
+  if(tiros.length !== 3){ alert("Tira tus 3 dardos primero"); return; }
+  var ordenados = tiros.slice().sort(function(a,b){ return a-b; });
+  var ganadores = config.ganadores.slice().sort(function(a,b){ return a-b; });
+  var acierto = (ordenados[0]===ganadores[0] && ordenados[1]===ganadores[1] && ordenados[2]===ganadores[2]);
+  if(acierto){
+    miCodigo = "COD-DARDOS-" + ordenados.join("-") + "-" + config.suma;
+  } else {
+    var aleatorio = Math.floor(Math.random()*9000+1000);
+    if(aleatorio === config.suma) aleatorio += 1;
+    miCodigo = "COD-DARDOS-" + ordenados.join("-") + "-" + aleatorio;
+  }
+  document.getElementById('zonaCodigo').classList.remove('hidden');
+  document.getElementById('codigoJugador').innerText = "💬 TU CODIGO: " + miCodigo;
+  document.getElementById('res').innerText = "Se abre WhatsApp para enviar tu codigo al operador.";
+  var mensaje = "Hola, soy " + nombre + ". Mis 3 dardos son: " + tiros.join(", ") + ". Mi codigo es: " + miCodigo;
+  window.open("https://wa.me/" + config.wasOp + "?text=" + encodeURIComponent(mensaje), "_blank");
+}
+
+function comprobarCodigo(){
+  var ganadores = config.ganadores.slice().sort(function(a,b){ return a-b; });
+  var codigoCorrecto = "COD-DARDOS-" + ganadores.join("-") + "-" + config.suma;
+  if(miCodigo === codigoCorrecto){
+    document.getElementById('resFinal').innerHTML = "🎉💥 ¡HAS GANADO! Tu codigo es CORRECTO. Enseña este WhatsApp al operador y cobra " + config.premio + "€";
+  } else {
+    document.getElementById('resFinal').innerHTML = "Tu codigo no es el correcto. Gracias por jugar.";
+  }
+}
+</script>
+</body>
+</html>
